@@ -1,0 +1,41 @@
+workflows:
+  sherkati-ios:
+    name: Sherkati iOS
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: rslan-asc
+    environment:
+      groups:
+        - sherkati
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.omarkhamis.sherkati
+      xcode: latest
+    scripts:
+      - name: Get source
+        script: |
+          set -e
+          curl -fsSL "$SRC_URL" -o src.tgz
+          rm -rf app && mkdir -p app && tar xzf src.tgz -C app
+          ls -la app
+      - name: Generate Xcode project
+        script: |
+          set -e
+          command -v xcodegen || brew install xcodegen
+          cd app
+          sed -i '' "s/CURRENT_PROJECT_VERSION: \"1\"/CURRENT_PROJECT_VERSION: \"$BUILD_NUMBER\"/" project.yml
+          xcodegen generate
+      - name: Use signing profiles
+        script: |
+          cd app && xcode-project use-profiles
+      - name: Build IPA
+        script: |
+          cd app && xcode-project build-ipa --project Sherkati.xcodeproj --scheme Sherkati
+    artifacts:
+      - app/build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false
